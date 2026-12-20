@@ -43,11 +43,11 @@ std::string il2cpp_string_to_utf8_impl(const Il2CppApi& api, void* str) {
     uint32_t len = api.string_length(str);
     if (len == 0) return {};
 
-    int needed = WideCharToMultiByte(CP_UTF8, 0, chars, (int)len, nullptr, 0, nullptr, nullptr);
+    int needed = WideCharToMultiByte(CP_UTF8, 0, reinterpret_cast<const wchar_t*>(chars), (int)len, nullptr, 0, nullptr, nullptr);
     if (needed <= 0) return {};
     std::string out;
     out.resize(needed);
-    WideCharToMultiByte(CP_UTF8, 0, chars, (int)len, &out[0], needed, nullptr, nullptr);
+    WideCharToMultiByte(CP_UTF8, 0, reinterpret_cast<const wchar_t*>(chars), (int)len, &out[0], needed, nullptr, nullptr);
     return out;
 }
 
@@ -55,9 +55,7 @@ bool field_is_string_impl(const Il2CppApi& api, void* field) {
     if (!api.field_get_type || !api.type_get_type) return false;
     void* typeDesc = api.field_get_type(field);
     if (!typeDesc) return false;
-    void* typeEnumPtr = api.type_get_type(typeDesc);
-    if (!typeEnumPtr) return false;
-    int fieldType = (int)(intptr_t)typeEnumPtr;
+    int fieldType = api.type_get_type(typeDesc);
     return fieldType == IL2CPP_TYPE_STRING;
 }
 
@@ -99,9 +97,7 @@ std::string field_type_name(const Il2CppApi& api, void* field) {
     if (!api.field_get_type || !api.type_get_type) return "<unknown>";
     void* typeDesc = api.field_get_type(field);
     if (!typeDesc) return "<unknown>";
-    void* typeEnumPtr = api.type_get_type(typeDesc);
-    if (!typeEnumPtr) return "<unknown>";
-    int fieldType = (int)(intptr_t)typeEnumPtr;
+    int fieldType = api.type_get_type(typeDesc);
 
     switch (fieldType) {
         case IL2CPP_TYPE_VOID: return "void";
@@ -493,11 +489,8 @@ void il2cpp_scan_nameserver_shape(const Il2CppApi& api) {
             void* typeDesc = api.field_get_type(field);
             bool isClassRef = false;
             if (typeDesc && api.type_get_type) {
-                void* typeEnumPtr = api.type_get_type(typeDesc);
-                if (typeEnumPtr) {
-                    int ft = (int)(intptr_t)typeEnumPtr;
-                    isClassRef = (ft == IL2CPP_TYPE_CLASS || ft == IL2CPP_TYPE_SZARRAY);
-                }
+                int ft = api.type_get_type(typeDesc);
+                isClassRef = (ft == IL2CPP_TYPE_CLASS || ft == IL2CPP_TYPE_SZARRAY);
             }
 
             NameserverShapeEntry entry;

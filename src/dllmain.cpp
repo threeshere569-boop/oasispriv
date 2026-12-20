@@ -36,7 +36,11 @@ static DWORD WINAPI ProbeWorker(LPVOID lpParam);
 // All 17 exports from C:\Windows\System32\version.dll (confirmed in file via PE parsing).
 // Ordinals: 1-17. We do NOT use .def forwarding (could resolve back to our proxy DLL).
 // Instead, we load the real version.dll from System32 at runtime and forward calls.
+// Internal functions are renamed (Oasis_*) to avoid conflicting with winver.h
+// declarations (which windows.h pulls in). Linker export pragmas map the real
+// names to our internal functions with the correct ordinals.
 
+// Function-pointer typedefs matching winver.h exactly.
 typedef DWORD (WINAPI *GetFileVersionInfoA_t)(LPCSTR, DWORD, DWORD, LPVOID);
 typedef DWORD (WINAPI *GetFileVersionInfoByHandle_t)(DWORD, DWORD, DWORD, LPVOID);
 typedef DWORD (WINAPI *GetFileVersionInfoExA_t)(DWORD, LPCSTR, DWORD, DWORD, LPVOID, PDWORD);
@@ -49,11 +53,11 @@ typedef DWORD (WINAPI *GetFileVersionInfoW_t)(LPCWSTR, DWORD, DWORD, LPVOID);
 typedef DWORD (WINAPI *VerFindFileA_t)(DWORD, LPCSTR, LPCSTR, LPCSTR, LPSTR, PUINT);
 typedef DWORD (WINAPI *VerFindFileW_t)(DWORD, LPCWSTR, LPCWSTR, LPCWSTR, LPWSTR, PUINT);
 typedef DWORD (WINAPI *VerInstallFileA_t)(DWORD, LPCSTR, LPCSTR, LPCSTR, LPCSTR, LPSTR, PUINT);
-typedef DWORD (WINAPI *VerInstallFileW_t)(DWORD, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, LPWSTR, PUINT);
+typedef DWORD (WINAPI *VerInstallFileW_t)(DWORD, LPCWSTR, LPCWSTR, LPCWSTR, LPWSTR, PUINT);
 typedef DWORD (WINAPI *VerLanguageNameA_t)(DWORD, LPSTR, DWORD);
 typedef DWORD (WINAPI *VerLanguageNameW_t)(DWORD, LPWSTR, DWORD);
-typedef DWORD (WINAPI *VerQueryValueA_t)(LPCVOID, LPCSTR, LPVOID*, PUINT);
-typedef DWORD (WINAPI *VerQueryValueW_t)(LPCVOID, LPCWSTR, LPVOID*, PUINT);
+typedef BOOL  (WINAPI *VerQueryValueA_t)(LPCVOID, LPCSTR, LPVOID*, PUINT);
+typedef BOOL  (WINAPI *VerQueryValueW_t)(LPCVOID, LPCWSTR, LPVOID*, PUINT);
 
 static GetFileVersionInfoA_t        pGetFileVersionInfoA        = nullptr;
 static GetFileVersionInfoByHandle_t pGetFileVersionInfoByHandle = nullptr;
@@ -109,131 +113,129 @@ static bool LoadRealVersionDll() {
     return true;
 }
 
-extern "C" {
-
-// version.dll thunks - forward all 17 exports to the real version.dll.
-// Ordinals (confirmed in file):
-//   1  GetFileVersionInfoA
-//   2  GetFileVersionInfoByHandle
-//   3  GetFileVersionInfoExA
-//   4  GetFileVersionInfoExW
-//   5  GetFileVersionInfoSizeA
-//   6  GetFileVersionInfoSizeExA
-//   7  GetFileVersionInfoSizeExW
-//   8  GetFileVersionInfoSizeW
-//   9  GetFileVersionInfoW
-//   10 VerFindFileA
-//   11 VerFindFileW
-//   12 VerInstallFileA
-//   13 VerInstallFileW
-//   14 VerLanguageNameA
-//   15 VerLanguageNameW
-//   16 VerQueryValueA
-//   17 VerQueryValueW
-
-DWORD WINAPI GetFileVersionInfoA(LPCSTR lpszFileName, DWORD dwHandle, DWORD dwLen, LPVOID lpData) {
+// Internal thunks (renamed to avoid winver.h name conflicts).
+// Exported under real names via linker pragmas below with correct ordinals.
+DWORD WINAPI Oasis_GetFileVersionInfoA(LPCSTR lpszFileName, DWORD dwHandle, DWORD dwLen, LPVOID lpData) {
     LoadRealVersionDll();
     if (!pGetFileVersionInfoA) return 0;
     return pGetFileVersionInfoA(lpszFileName, dwHandle, dwLen, lpData);
 }
 
-DWORD WINAPI GetFileVersionInfoByHandle(DWORD dwHandle, DWORD dwLen, LPVOID lpData) {
+DWORD WINAPI Oasis_GetFileVersionInfoByHandle(DWORD dwHandle, DWORD dwLen, LPVOID lpData) {
     LoadRealVersionDll();
     if (!pGetFileVersionInfoByHandle) return 0;
     return pGetFileVersionInfoByHandle(dwHandle, dwLen, lpData);
 }
 
-DWORD WINAPI GetFileVersionInfoExA(DWORD dwFlags, LPCSTR lpszFileName, DWORD dwHandle, DWORD dwLen, LPVOID lpData, PDWORD pdwHandle) {
+DWORD WINAPI Oasis_GetFileVersionInfoExA(DWORD dwFlags, LPCSTR lpszFileName, DWORD dwHandle, DWORD dwLen, LPVOID lpData, PDWORD pdwHandle) {
     LoadRealVersionDll();
     if (!pGetFileVersionInfoExA) return 0;
     return pGetFileVersionInfoExA(dwFlags, lpszFileName, dwHandle, dwLen, lpData, pdwHandle);
 }
 
-DWORD WINAPI GetFileVersionInfoExW(DWORD dwFlags, LPCWSTR lpszFileName, DWORD dwHandle, DWORD dwLen, LPVOID lpData, PDWORD pdwHandle) {
+DWORD WINAPI Oasis_GetFileVersionInfoExW(DWORD dwFlags, LPCWSTR lpszFileName, DWORD dwHandle, DWORD dwLen, LPVOID lpData, PDWORD pdwHandle) {
     LoadRealVersionDll();
     if (!pGetFileVersionInfoExW) return 0;
     return pGetFileVersionInfoExW(dwFlags, lpszFileName, dwHandle, dwLen, lpData, pdwHandle);
 }
 
-DWORD WINAPI GetFileVersionInfoSizeA(LPCSTR lpszFileName, PDWORD lpdwHandle) {
+DWORD WINAPI Oasis_GetFileVersionInfoSizeA(LPCSTR lpszFileName, PDWORD lpdwHandle) {
     LoadRealVersionDll();
     if (!pGetFileVersionInfoSizeA) return 0;
     return pGetFileVersionInfoSizeA(lpszFileName, lpdwHandle);
 }
 
-DWORD WINAPI GetFileVersionInfoSizeExA(DWORD dwFlags, LPCSTR lpszFileName, PDWORD lpdwHandle) {
+DWORD WINAPI Oasis_GetFileVersionInfoSizeExA(DWORD dwFlags, LPCSTR lpszFileName, PDWORD lpdwHandle) {
     LoadRealVersionDll();
     if (!pGetFileVersionInfoSizeExA) return 0;
     return pGetFileVersionInfoSizeExA(dwFlags, lpszFileName, lpdwHandle);
 }
 
-DWORD WINAPI GetFileVersionInfoSizeExW(DWORD dwFlags, LPCWSTR lpszFileName, PDWORD lpdwHandle) {
+DWORD WINAPI Oasis_GetFileVersionInfoSizeExW(DWORD dwFlags, LPCWSTR lpszFileName, PDWORD lpdwHandle) {
     LoadRealVersionDll();
     if (!pGetFileVersionInfoSizeExW) return 0;
     return pGetFileVersionInfoSizeExW(dwFlags, lpszFileName, lpdwHandle);
 }
 
-DWORD WINAPI GetFileVersionInfoSizeW(LPCWSTR lpszFileName, PDWORD lpdwHandle) {
+DWORD WINAPI Oasis_GetFileVersionInfoSizeW(LPCWSTR lpszFileName, PDWORD lpdwHandle) {
     LoadRealVersionDll();
     if (!pGetFileVersionInfoSizeW) return 0;
     return pGetFileVersionInfoSizeW(lpszFileName, lpdwHandle);
 }
 
-DWORD WINAPI GetFileVersionInfoW(LPCWSTR lpszFileName, DWORD dwHandle, DWORD dwLen, LPVOID lpData) {
+DWORD WINAPI Oasis_GetFileVersionInfoW(LPCWSTR lpszFileName, DWORD dwHandle, DWORD dwLen, LPVOID lpData) {
     LoadRealVersionDll();
     if (!pGetFileVersionInfoW) return 0;
     return pGetFileVersionInfoW(lpszFileName, dwHandle, dwLen, lpData);
 }
 
-DWORD WINAPI VerFindFileA(DWORD uFlags, LPCSTR lpszFileName, LPCSTR lpszSearchPath, LPCSTR lpszDestPath, LPSTR lpszDestFile, PUINT puLen) {
+DWORD WINAPI Oasis_VerFindFileA(DWORD uFlags, LPCSTR lpszFileName, LPCSTR lpszSearchPath, LPCSTR lpszDestPath, LPSTR lpszDestFile, PUINT puLen) {
     LoadRealVersionDll();
     if (!pVerFindFileA) return 0;
     return pVerFindFileA(uFlags, lpszFileName, lpszSearchPath, lpszDestPath, lpszDestFile, puLen);
 }
 
-DWORD WINAPI VerFindFileW(DWORD uFlags, LPCWSTR lpszFileName, LPCWSTR lpszSearchPath, LPCWSTR lpszDestPath, LPWSTR lpszDestFile, PUINT puLen) {
+DWORD WINAPI Oasis_VerFindFileW(DWORD uFlags, LPCWSTR lpszFileName, LPCWSTR lpszSearchPath, LPCWSTR lpszDestPath, LPWSTR lpszDestFile, PUINT puLen) {
     LoadRealVersionDll();
     if (!pVerFindFileW) return 0;
     return pVerFindFileW(uFlags, lpszFileName, lpszSearchPath, lpszDestPath, lpszDestFile, puLen);
 }
 
-DWORD WINAPI VerInstallFileA(DWORD uFlags, LPCSTR lpszSrcFileName, LPCSTR lpszDestFileName, LPCSTR lpszSrcFilePath, LPCSTR lpszDestFilePath, LPSTR lpszCurFile, PUINT puLen) {
+DWORD WINAPI Oasis_VerInstallFileA(DWORD uFlags, LPCSTR lpszSrcFileName, LPCSTR lpszDestFileName, LPCSTR lpszSrcFilePath, LPCSTR lpszDestFilePath, LPSTR lpszCurFile, PUINT puLen) {
     LoadRealVersionDll();
     if (!pVerInstallFileA) return 0;
     return pVerInstallFileA(uFlags, lpszSrcFileName, lpszDestFileName, lpszSrcFilePath, lpszDestFilePath, lpszCurFile, puLen);
 }
 
-DWORD WINAPI VerInstallFileW(DWORD uFlags, LPCWSTR lpszSrcFileName, LPCWSTR lpszDestFileName, LPCWSTR lpszSrcFilePath, LPCWSTR lpszDestFilePath, LPWSTR lpszCurFile, PUINT puLen) {
+DWORD WINAPI Oasis_VerInstallFileW(DWORD uFlags, LPCWSTR lpszSrcFileName, LPCWSTR lpszDestFileName, LPCWSTR lpszSrcFilePath, LPCWSTR lpszDestFilePath, LPWSTR lpszCurFile, PUINT puLen) {
     LoadRealVersionDll();
     if (!pVerInstallFileW) return 0;
     return pVerInstallFileW(uFlags, lpszSrcFileName, lpszDestFileName, lpszSrcFilePath, lpszDestFilePath, lpszCurFile, puLen);
 }
 
-DWORD WINAPI VerLanguageNameA(DWORD wLang, LPSTR lpBuffer, DWORD nSize) {
+DWORD WINAPI Oasis_VerLanguageNameA(DWORD wLang, LPSTR lpBuffer, DWORD nSize) {
     LoadRealVersionDll();
     if (!pVerLanguageNameA) return 0;
     return pVerLanguageNameA(wLang, lpBuffer, nSize);
 }
 
-DWORD WINAPI VerLanguageNameW(DWORD wLang, LPWSTR lpBuffer, DWORD nSize) {
+DWORD WINAPI Oasis_VerLanguageNameW(DWORD wLang, LPWSTR lpBuffer, DWORD nSize) {
     LoadRealVersionDll();
     if (!pVerLanguageNameW) return 0;
     return pVerLanguageNameW(wLang, lpBuffer, nSize);
 }
 
-DWORD WINAPI VerQueryValueA(LPCVOID pBlock, LPCSTR lpszSubBlock, LPVOID* lplpBuffer, PUINT puLen) {
+BOOL WINAPI Oasis_VerQueryValueA(LPCVOID pBlock, LPCSTR lpszSubBlock, LPVOID* lplpBuffer, PUINT puLen) {
     LoadRealVersionDll();
-    if (!pVerQueryValueA) return 0;
+    if (!pVerQueryValueA) return FALSE;
     return pVerQueryValueA(pBlock, lpszSubBlock, lplpBuffer, puLen);
 }
 
-DWORD WINAPI VerQueryValueW(LPCVOID pBlock, LPCWSTR lpszSubBlock, LPVOID* lplpBuffer, PUINT puLen) {
+BOOL WINAPI Oasis_VerQueryValueW(LPCVOID pBlock, LPCWSTR lpszSubBlock, LPVOID* lplpBuffer, PUINT puLen) {
     LoadRealVersionDll();
-    if (!pVerQueryValueW) return 0;
+    if (!pVerQueryValueW) return FALSE;
     return pVerQueryValueW(pBlock, lpszSubBlock, lplpBuffer, puLen);
 }
 
-} // extern "C"
+// Linker export pragmas: map real Windows API names to our internal thunks
+// with the correct ordinals (confirmed from version.dll PE parsing).
+#pragma comment(linker, "/EXPORT:GetFileVersionInfoA=Oasis_GetFileVersionInfoA,1")
+#pragma comment(linker, "/EXPORT:GetFileVersionInfoByHandle=Oasis_GetFileVersionInfoByHandle,2")
+#pragma comment(linker, "/EXPORT:GetFileVersionInfoExA=Oasis_GetFileVersionInfoExA,3")
+#pragma comment(linker, "/EXPORT:GetFileVersionInfoExW=Oasis_GetFileVersionInfoExW,4")
+#pragma comment(linker, "/EXPORT:GetFileVersionInfoSizeA=Oasis_GetFileVersionInfoSizeA,5")
+#pragma comment(linker, "/EXPORT:GetFileVersionInfoSizeExA=Oasis_GetFileVersionInfoSizeExA,6")
+#pragma comment(linker, "/EXPORT:GetFileVersionInfoSizeExW=Oasis_GetFileVersionInfoSizeExW,7")
+#pragma comment(linker, "/EXPORT:GetFileVersionInfoSizeW=Oasis_GetFileVersionInfoSizeW,8")
+#pragma comment(linker, "/EXPORT:GetFileVersionInfoW=Oasis_GetFileVersionInfoW,9")
+#pragma comment(linker, "/EXPORT:VerFindFileA=Oasis_VerFindFileA,10")
+#pragma comment(linker, "/EXPORT:VerFindFileW=Oasis_VerFindFileW,11")
+#pragma comment(linker, "/EXPORT:VerInstallFileA=Oasis_VerInstallFileA,12")
+#pragma comment(linker, "/EXPORT:VerInstallFileW=Oasis_VerInstallFileW,13")
+#pragma comment(linker, "/EXPORT:VerLanguageNameA=Oasis_VerLanguageNameA,14")
+#pragma comment(linker, "/EXPORT:VerLanguageNameW=Oasis_VerLanguageNameW,15")
+#pragma comment(linker, "/EXPORT:VerQueryValueA=Oasis_VerQueryValueA,16")
+#pragma comment(linker, "/EXPORT:VerQueryValueW=Oasis_VerQueryValueW,17")
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved) {
     switch (ul_reason_for_call) {

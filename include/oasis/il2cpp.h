@@ -36,7 +36,7 @@ typedef const char* (*il2cpp_field_get_name_t)(void* field);
 typedef int (*il2cpp_field_get_type_t)(void* field);
 
 // Type introspection
-typedef void* (*il2cpp_type_get_type_t)(void* type);
+typedef int (*il2cpp_type_get_type_t)(void* type);
 
 // Strings
 typedef void* (*il2cpp_string_new_t)(const char* str);
@@ -139,13 +139,6 @@ bool field_is_string(const Il2CppApi& api, void* field);
 // Returns true if the read was attempted (even if value is null), false on error.
 // NOTE: Whether this runs static constructors is UNKNOWN (not verified from source).
 bool il2cpp_read_static_string(const Il2CppApi& api, void* field, std::string& out_value);
-
-// Check if a field name matches candidate keywords:
-// url, uri, host, server, endpoint, domain, api, auth, ns, address, base, name
-bool field_name_matches_candidate_keywords(const std::string& fieldName);
-
-// Get a human-readable type name for a field's Il2CppType.
-std::string field_type_name(const Il2CppApi& api, void* field);
 
 // Scan ALL classes in ALL images. For each static string field, log the class
 // and field NAME only (no value read). Writes matches to oasis_candidates.log.

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <windows.h>
 #include <string>
 #include <vector>
 #include "oasis/il2cpp.h"
