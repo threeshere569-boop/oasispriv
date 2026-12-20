@@ -18,9 +18,9 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 
-# Output the DLL next to the source for simplicity; deploy.bat copies it to the game folder.
-set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin/${CMAKE_BUILD_TYPE})
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin/${CMAKE_BUILD_TYPE})
+# Output the DLL to a single known folder for CI artifact collection.
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/out)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/out)
 
 # Windows SDK / CRT settings for a proxy DLL loaded into a Unity/IL2CPP process.
 add_compile_options(/nologo /W3 /WX- /sdl /O2 /Ob2 /DNDEBUG)

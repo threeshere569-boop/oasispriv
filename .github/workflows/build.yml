@@ -23,20 +23,29 @@ jobs:
         run: |
           cmake --build ${{github.workspace}}/build --config Release
 
+      - name: Locate built DLL
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse ${{github.workspace}}/build -Filter version.dll | Select-Object FullName
+
       - name: Print export list
         shell: pwsh
+        continue-on-error: true
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $vsInstallDir = & $vswhere -latest -format json | ConvertFrom-Json | Select-Object -First 1 -ExpandProperty installationPath
           $vcToolsDir = Join-Path $vsInstallDir "VC\Tools\MSVC"
           $msvcVer = (Get-ChildItem $vcToolsDir | Sort-Object -Descending | Select-Object -First 1).Name
           $dumpbin = Join-Path $vcToolsDir "$msvcVer\bin\Hostx64\x64\dumpbin.exe"
-          & $dumpbin /exports "${{github.workspace}}/build/bin/Release/version.dll"
+          $dllPath = "${{github.workspace}}/build/out/version.dll"
+          & $dumpbin /exports $dllPath
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: oasis-client-artifacts
           path: |
-            ${{github.workspace}}/build/bin/Release/version.dll
+            ${{github.workspace}}/build/out/version.dll
             ${{github.workspace}}/oasis.ini
+            ${{github.workspace}}/OasisScreen.bat
+            ${{github.workspace}}/OasisVR.bat
