@@ -19,8 +19,12 @@ endif()
 set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 
 # Output the DLL to a single known folder for CI artifact collection.
+# Set both configuration-agnostic and Release-specific variants so MSVC
+# always lands version.dll in the same folder regardless of toolset version.
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/out)
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY_RELEASE ${CMAKE_BINARY_DIR}/out)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/out)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE ${CMAKE_BINARY_DIR}/out)
 
 # Windows SDK / CRT settings for a proxy DLL loaded into a Unity/IL2CPP process.
 add_compile_options(/nologo /W3 /WX- /sdl /O2 /Ob2 /DNDEBUG)

@@ -40,12 +40,27 @@ jobs:
           $dllPath = "${{github.workspace}}/build/out/version.dll"
           & $dumpbin /exports $dllPath
 
+      - name: Stage artifacts
+        shell: pwsh
+        run: |
+          $staging = "${{github.workspace}}/staging"
+          New-Item -ItemType Directory -Force -Path $staging | Out-Null
+          Copy-Item "${{github.workspace}}/build/out/version.dll" -Destination $staging -Force
+          Copy-Item "${{github.workspace}}/oasis.ini" -Destination $staging -Force
+          Copy-Item "${{github.workspace}}/OasisScreen.bat" -Destination $staging -Force
+          Copy-Item "${{github.workspace}}/OasisVR.bat" -Destination $staging -Force
+
+      - name: Verify version.dll present
+        shell: pwsh
+        run: |
+          $dll = "${{github.workspace}}/staging/version.dll"
+          if (-not (Test-Path $dll)) {
+            Write-Error "version.dll not found in staging folder at $dll"
+            exit 1
+          }
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: oasis-client-artifacts
-          path: |
-            ${{github.workspace}}/build/out/version.dll
-            ${{github.workspace}}/oasis.ini
-            ${{github.workspace}}/OasisScreen.bat
-            ${{github.workspace}}/OasisVR.bat
+          path: ${{github.workspace}}/staging/
