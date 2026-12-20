@@ -1,0 +1,32 @@
+name: Build oasis-client
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: |
+          cmake -S ${{github.workspace}} -B ${{github.workspace}}/build -A x64 -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: |
+          cmake --build ${{github.workspace}}/build --config Release
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: oasis-client-artifacts
+          path: |
+            ${{github.workspace}}/build/bin/Release/version.dll
+            ${{github.workspace}}/oasis.ini
