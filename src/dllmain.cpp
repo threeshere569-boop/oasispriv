@@ -42,18 +42,18 @@ static DWORD WINAPI ProbeWorker(LPVOID lpParam);
 
 // Function-pointer typedefs matching winver.h exactly.
 typedef DWORD (WINAPI *GetFileVersionInfoA_t)(LPCSTR, DWORD, DWORD, LPVOID);
-typedef DWORD (WINAPI *GetFileVersionInfoByHandle_t)(DWORD, DWORD, DWORD, LPVOID);
+typedef DWORD (WINAPI *GetFileVersionInfoByHandle_t)(DWORD, DWORD, LPVOID);
 typedef DWORD (WINAPI *GetFileVersionInfoExA_t)(DWORD, LPCSTR, DWORD, DWORD, LPVOID, PDWORD);
 typedef DWORD (WINAPI *GetFileVersionInfoExW_t)(DWORD, LPCWSTR, DWORD, DWORD, LPVOID, PDWORD);
 typedef DWORD (WINAPI *GetFileVersionInfoSizeA_t)(LPCSTR, PDWORD);
-typedef DWORD (WINAPI *GetFileVersionInfoSizeExA_t)(DWORD, LPCSTR, PDWORD, PDWORD);
-typedef DWORD (WINAPI *GetFileVersionInfoSizeExW_t)(DWORD, LPCWSTR, PDWORD, PDWORD);
+typedef DWORD (WINAPI *GetFileVersionInfoSizeExA_t)(DWORD, LPCSTR, PDWORD);
+typedef DWORD (WINAPI *GetFileVersionInfoSizeExW_t)(DWORD, LPCWSTR, PDWORD);
 typedef DWORD (WINAPI *GetFileVersionInfoSizeW_t)(LPCWSTR, PDWORD);
 typedef DWORD (WINAPI *GetFileVersionInfoW_t)(LPCWSTR, DWORD, DWORD, LPVOID);
 typedef DWORD (WINAPI *VerFindFileA_t)(DWORD, LPCSTR, LPCSTR, LPCSTR, LPSTR, PUINT);
 typedef DWORD (WINAPI *VerFindFileW_t)(DWORD, LPCWSTR, LPCWSTR, LPCWSTR, LPWSTR, PUINT);
 typedef DWORD (WINAPI *VerInstallFileA_t)(DWORD, LPCSTR, LPCSTR, LPCSTR, LPCSTR, LPSTR, PUINT);
-typedef DWORD (WINAPI *VerInstallFileW_t)(DWORD, LPCWSTR, LPCWSTR, LPCWSTR, LPWSTR, PUINT);
+typedef DWORD (WINAPI *VerInstallFileW_t)(DWORD, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, LPWSTR, PUINT);
 typedef DWORD (WINAPI *VerLanguageNameA_t)(DWORD, LPSTR, DWORD);
 typedef DWORD (WINAPI *VerLanguageNameW_t)(DWORD, LPWSTR, DWORD);
 typedef BOOL  (WINAPI *VerQueryValueA_t)(LPCVOID, LPCSTR, LPVOID*, PUINT);

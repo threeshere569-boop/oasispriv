@@ -33,7 +33,7 @@ typedef void (*il2cpp_field_set_value_t)(void* field, void* instance, void* valu
 typedef void* (*il2cpp_field_static_get_value_t)(void* field);
 typedef void (*il2cpp_field_static_set_value_t)(void* field, void* value);
 typedef const char* (*il2cpp_field_get_name_t)(void* field);
-typedef int (*il2cpp_field_get_type_t)(void* field);
+typedef void* (*il2cpp_field_get_type_t)(void* field);
 
 // Type introspection
 typedef int (*il2cpp_type_get_type_t)(void* type);
