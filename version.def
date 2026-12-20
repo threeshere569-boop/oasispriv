@@ -1,0 +1,19 @@
+LIBRARY version.dll
+EXPORTS
+    GetFileVersionInfoA=Oasis_GetFileVersionInfoA @1
+    GetFileVersionInfoByHandle=Oasis_GetFileVersionInfoByHandle @2
+    GetFileVersionInfoExA=Oasis_GetFileVersionInfoExA @3
+    GetFileVersionInfoExW=Oasis_GetFileVersionInfoExW @4
+    GetFileVersionInfoSizeA=Oasis_GetFileVersionInfoSizeA @5
+    GetFileVersionInfoSizeExA=Oasis_GetFileVersionInfoSizeExA @6
+    GetFileVersionInfoSizeExW=Oasis_GetFileVersionInfoSizeExW @7
+    GetFileVersionInfoSizeW=Oasis_GetFileVersionInfoSizeW @8
+    GetFileVersionInfoW=Oasis_GetFileVersionInfoW @9
+    VerFindFileA=Oasis_VerFindFileA @10
+    VerFindFileW=Oasis_VerFindFileW @11
+    VerInstallFileA=Oasis_VerInstallFileA @12
+    VerInstallFileW=Oasis_VerInstallFileW @13
+    VerLanguageNameA=Oasis_VerLanguageNameA @14
+    VerLanguageNameW=Oasis_VerLanguageNameW @15
+    VerQueryValueA=Oasis_VerQueryValueA @16
+    VerQueryValueW=Oasis_VerQueryValueW @17

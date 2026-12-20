@@ -38,6 +38,7 @@ add_library(oasis SHARED
     src/sha256.cpp
     src/il2cpp.cpp
     src/phase1b.cpp
+    version.def
 )
 
 target_include_directories(oasis PRIVATE include)
@@ -50,13 +51,13 @@ target_link_libraries(oasis PRIVATE
     advapi32
 )
 
-# No .def forwarding: we write thunks for version.dll exports directly in dllmain.cpp.
-# This avoids .def forwarding resolving back to our own proxy DLL.
+# version.def maps real version.dll export names to our Oasis_* thunks
+# with correct ordinals (1-17). This is NOT forwarding - it names the exports.
 set_target_properties(oasis PROPERTIES
+    DEF_FILE version.def
     OUTPUT_NAME version
     PREFIX ""
     SUFFIX .dll
-    WINDOWS_EXPORT_ALL_SYMBOLS ON
 )
 
 # Phony target so `cmake --build .` also validates the config file exists.

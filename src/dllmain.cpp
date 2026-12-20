@@ -114,7 +114,9 @@ static bool LoadRealVersionDll() {
 }
 
 // Internal thunks (renamed to avoid winver.h name conflicts).
-// Exported under real names via linker pragmas below with correct ordinals.
+// Exported via version.def with correct ordinals.
+// On x64 there is one calling convention; extern "C" keeps names undecorated.
+extern "C" {
 DWORD WINAPI Oasis_GetFileVersionInfoA(LPCSTR lpszFileName, DWORD dwHandle, DWORD dwLen, LPVOID lpData) {
     LoadRealVersionDll();
     if (!pGetFileVersionInfoA) return 0;
@@ -216,26 +218,7 @@ BOOL WINAPI Oasis_VerQueryValueW(LPCVOID pBlock, LPCWSTR lpszSubBlock, LPVOID* l
     if (!pVerQueryValueW) return FALSE;
     return pVerQueryValueW(pBlock, lpszSubBlock, lplpBuffer, puLen);
 }
-
-// Linker export pragmas: map real Windows API names to our internal thunks
-// with the correct ordinals (confirmed from version.dll PE parsing).
-#pragma comment(linker, "/EXPORT:GetFileVersionInfoA=Oasis_GetFileVersionInfoA,1")
-#pragma comment(linker, "/EXPORT:GetFileVersionInfoByHandle=Oasis_GetFileVersionInfoByHandle,2")
-#pragma comment(linker, "/EXPORT:GetFileVersionInfoExA=Oasis_GetFileVersionInfoExA,3")
-#pragma comment(linker, "/EXPORT:GetFileVersionInfoExW=Oasis_GetFileVersionInfoExW,4")
-#pragma comment(linker, "/EXPORT:GetFileVersionInfoSizeA=Oasis_GetFileVersionInfoSizeA,5")
-#pragma comment(linker, "/EXPORT:GetFileVersionInfoSizeExA=Oasis_GetFileVersionInfoSizeExA,6")
-#pragma comment(linker, "/EXPORT:GetFileVersionInfoSizeExW=Oasis_GetFileVersionInfoSizeExW,7")
-#pragma comment(linker, "/EXPORT:GetFileVersionInfoSizeW=Oasis_GetFileVersionInfoSizeW,8")
-#pragma comment(linker, "/EXPORT:GetFileVersionInfoW=Oasis_GetFileVersionInfoW,9")
-#pragma comment(linker, "/EXPORT:VerFindFileA=Oasis_VerFindFileA,10")
-#pragma comment(linker, "/EXPORT:VerFindFileW=Oasis_VerFindFileW,11")
-#pragma comment(linker, "/EXPORT:VerInstallFileA=Oasis_VerInstallFileA,12")
-#pragma comment(linker, "/EXPORT:VerInstallFileW=Oasis_VerInstallFileW,13")
-#pragma comment(linker, "/EXPORT:VerLanguageNameA=Oasis_VerLanguageNameA,14")
-#pragma comment(linker, "/EXPORT:VerLanguageNameW=Oasis_VerLanguageNameW,15")
-#pragma comment(linker, "/EXPORT:VerQueryValueA=Oasis_VerQueryValueA,16")
-#pragma comment(linker, "/EXPORT:VerQueryValueW=Oasis_VerQueryValueW,17")
+} // extern "C"
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved) {
     switch (ul_reason_for_call) {
