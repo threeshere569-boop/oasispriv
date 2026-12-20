@@ -36,6 +36,14 @@ static std::string timestamp_now() {
     return std::string(buf);
 }
 
+std::string Logger::pid_tid_prefix() {
+    DWORD pid = GetCurrentProcessId();
+    DWORD tid = GetCurrentThreadId();
+    char buf[64];
+    snprintf(buf, sizeof(buf), "[%lu:%lu] ", (unsigned long)pid, (unsigned long)tid);
+    return std::string(buf);
+}
+
 uint64_t Logger::file_size() {
     if (!s_file) return 0;
     struct _stat st;
@@ -101,7 +109,7 @@ void Logger::Log(const char* level, const char* fmt, ...) {
     CheckRotate();
     if (!s_file) return;
 
-    fprintf(s_file, "%s [%s] ", timestamp_now().c_str(), level);
+    fprintf(s_file, "%s [%s] %s", timestamp_now().c_str(), level, pid_tid_prefix().c_str());
 
     va_list args;
     va_start(args, fmt);
@@ -123,7 +131,7 @@ void Logger::LogRel(const char* level, double seconds, const char* fmt, ...) {
     CheckRotate();
     if (!s_file) return;
 
-    fprintf(s_file, "%s [%s] ", timestamp_now().c_str(), level);
+    fprintf(s_file, "%s [%s] %s", timestamp_now().c_str(), level, pid_tid_prefix().c_str());
 
     va_list args;
     va_start(args, fmt);

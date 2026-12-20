@@ -9,6 +9,7 @@
 // Writes one line per call. Safe to call from multiple threads.
 // Supports size-capped rotation: when the log exceeds max_size_bytes,
 // it is renamed to <name>.1 and a fresh log is started.
+// Every line is prefixed with [HH:MM:SS.mmm] [PID:TID].
 class Logger {
 public:
     // Open/create the log file next to the DLL. Accepts a wide path.
@@ -18,7 +19,7 @@ public:
 
     static void Close();
 
-    // Write a formatted log line with a [HH:MM:SS.mmm] timestamp.
+    // Write a formatted log line with a [HH:MM:SS.mmm] [PID:TID] timestamp.
     static void Log(const char* level, const char* fmt, ...);
 
     // Write a line with a relative timestamp (seconds.milliseconds since Open).
@@ -58,4 +59,7 @@ private:
 
     static uint64_t file_size();
     static void rotate();
+
+    // Format the PID/TID prefix: "[1234:5678] "
+    static std::string pid_tid_prefix();
 };

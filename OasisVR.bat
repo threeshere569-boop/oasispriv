@@ -9,46 +9,31 @@
 ::
 :: VR mode: no additional command-line flags. The game defaults to VR mode
 :: (boot.config has xrsdk-pre-init-library=XRSDKOpenVR). The +forcemode:screen
-:: flag is NOT used, so the launcher will start in whatever mode the game
-:: defaults to (typically VR when a headset is detected).
+:: flag is NOT used.
 ::
 :: This "not yet tested at runtime" - the exact VR launch behavior has not
 :: been confirmed by running the game.
 
 setlocal
 
-:: Determine the game folder (where this bat file lives).
-set "GAME_DIR=%~dp0"
-:: Remove trailing backslash for consistency.
-if "%GAME_DIR:~-1%"=="\" set "GAME_DIR=%GAME_DIR:~0,-1%"
-
 echo ============================================
 echo Oasis VR Launcher (normal start)
 echo ============================================
+
+:: Determine the game folder (where this bat file lives).
+set "GAME_DIR=%~dp0"
+
 echo Game folder: %GAME_DIR%
 echo.
 
-:: Check prerequisites.
-if not exist "%GAME_DIR%\RecRoom.exe" (
-    echo ERROR: RecRoom.exe not found in %GAME_DIR%
-    echo       Place this bat file in the Rec Room game folder.
-    pause
-    exit /b 1
-)
+:: Check that RecRoom.exe exists next to this bat file.
+if not exist "%GAME_DIR%RecRoom.exe" goto missing_recroom
 
-if not exist "%GAME_DIR%\version.dll" (
-    echo ERROR: version.dll not found next to RecRoom.exe
-    echo       Deploy the Oasis patch first (deploy.bat).
-    pause
-    exit /b 1
-)
+:: Check that version.dll exists next to RecRoom.exe.
+if not exist "%GAME_DIR%version.dll" goto missing_dll
 
-if not exist "%GAME_DIR%\oasis.ini" (
-    echo ERROR: oasis.ini not found next to RecRoom.exe
-    echo       Deploy the Oasis patch first (deploy.bat).
-    pause
-    exit /b 1
-)
+:: Check that oasis.ini exists next to RecRoom.exe.
+if not exist "%GAME_DIR%oasis.ini" goto missing_ini
 
 echo [OK] RecRoom.exe found
 echo [OK] version.dll found
@@ -63,8 +48,29 @@ echo Note: oasis.log will be written next to version.dll.
 echo.
 
 cd /d "%GAME_DIR%"
-start "" "RecRoom.exe"
+start "" "%~dp0RecRoom.exe"
 
 echo.
-echo Launched. Check %GAME_DIR%\oasis.log for patch probe results.
+echo Launched. Check %GAME_DIR%oasis.log for patch probe results.
+goto end
+
+:missing_recroom
+echo ERROR: RecRoom.exe not found in %GAME_DIR%
+echo       Place this bat file in the Rec Room game folder.
 pause
+exit /b 1
+
+:missing_dll
+echo ERROR: version.dll not found next to RecRoom.exe
+echo       Deploy the Oasis patch first (deploy.bat).
+pause
+exit /b 1
+
+:missing_ini
+echo ERROR: oasis.ini not found next to RecRoom.exe
+echo       Deploy the Oasis patch first (deploy.bat).
+pause
+exit /b 1
+
+:end
+endlocal

@@ -67,24 +67,28 @@ std::vector<std::string> ParseApprovedFields(const Config& cfg) {
 } // namespace
 
 void phase1b_run(const Il2CppApi& api, HMODULE hThisModule) {
-    // ---- Proxy DLL load timestamp (already logged in DllMain at t=start) ----
-    Logger::Log("INFO", "Phase 1B probe worker started (log-only, no patching)");
-
     // ---- Open secondary log files ----
     std::wstring gameDir = ModuleDirectory(hThisModule);
     Logger::OpenCandidatesLog(gameDir + L"\\oasis_candidates.log");
     Logger::OpenNameserverLog(gameDir + L"\\oasis_nameserver_shape.log");
 
-    // ---- il2cpp init wait (step-by-step with timestamps) ----
-    if (!il2cpp_wait_for_ready(api, 120000, 1000)) {
-        Logger::Log("ERROR", "il2cpp not ready within timeout; aborting probe");
-        return;
+    // ---- Read oasis.ini config ----
+    Config cfg;
+    std::string iniPathA = w2a(ModuleDirectory(hThisModule) + L"\\oasis.ini");
+    if (cfg.Load(iniPathA)) {
+        Logger::Log("INFO", "Loaded oasis.ini: host=%s target_build=%s",
+                    cfg.GetString("Oasis", "host", "<none>").c_str(),
+                    cfg.GetString("Oasis", "target_build_name", "<none>").c_str());
+    } else {
+        Logger::Log("WARN", "Could not load oasis.ini at %s", iniPathA.c_str());
     }
 
-    // Attach this worker thread to the il2cpp domain.
-    if (!il2cpp_attach_thread(api)) {
-        Logger::Log("WARN", "il2cpp_thread_attach returned nullptr");
-    }
+    // ---- Read probe mode and startup delay ----
+    std::string probeMode = cfg.GetString("Probe", "probe_mode", "exports_only");
+    int startupDelaySec = (int)cfg.GetInt("Timing", "startup_delay_seconds", 20);
+
+    Logger::Log("INFO", "Phase 1B probe worker started (log-only, no patching)");
+    Logger::Log("INFO", "probe_mode=%s startup_delay_seconds=%d", probeMode.c_str(), startupDelaySec);
 
     // ---- Build guard values: size + SHA-256 of global-metadata.dat ----
     std::wstring metaPath = gameDir + L"\\RecRoom_Data\\il2cpp_data\\Metadata\\global-metadata.dat";
@@ -108,15 +112,63 @@ void phase1b_run(const Il2CppApi& api, HMODULE hThisModule) {
                       (hex == "21373e91d7ba6476e7c2b2dee77b91239e63b68169bcbd93d08d344dcc080ca2");
     Logger::Log("INFO", "Build guard: match=%s", guardMatch ? "YES" : "NO");
 
-    // ---- Load oasis.ini (log-only: just read and echo values) ----
-    Config cfg;
-    std::string iniPathA = w2a(ModuleDirectory(hThisModule) + L"\\oasis.ini");
-    if (cfg.Load(iniPathA)) {
-        Logger::Log("INFO", "Loaded oasis.ini: host=%s target_build=%s",
-                    cfg.GetString("Oasis", "host", "<none>").c_str(),
-                    cfg.GetString("Oasis", "target_build_name", "<none>").c_str());
+    // ---- exports_only mode: do not touch il2cpp at all ----
+    if (probeMode == "exports_only") {
+        Logger::Log("INFO", "probe_mode=exports_only: not calling any il2cpp functions");
+        Logger::Log("INFO", "Waiting %d seconds before any il2cpp contact...", startupDelaySec);
+        for (int s = 1; s <= startupDelaySec; ++s) {
+            Sleep(1000);
+            if (s % 5 == 0 || s == startupDelaySec) {
+                Logger::Log("INFO", "  waiting %d/%d s before touching il2cpp", s, startupDelaySec);
+            }
+        }
+        Logger::Log("INFO", "probe_mode=exports_only: il2cpp untouched. Probe complete.");
+        return;
+    }
+
+    // ---- full mode: wait startup_delay_seconds before touching il2cpp ----
+    Logger::Log("INFO", "probe_mode=full: waiting %d seconds before touching il2cpp", startupDelaySec);
+    for (int s = 1; s <= startupDelaySec; ++s) {
+        Sleep(1000);
+        if (s % 5 == 0 || s == startupDelaySec) {
+            Logger::Log("INFO", "  waiting %d/%d s before touching il2cpp", s, startupDelaySec);
+        }
+    }
+
+    // ---- Step-by-step init wait with timestamps ----
+    // Poll il2cpp_domain_get() every 500ms, logging each result.
+    Logger::Log("INFO", "Calling il2cpp_domain_get() to check VM readiness...");
+    void* domain = nullptr;
+    int elapsed = 0;
+    int pollIntervalMs = 500;
+    int timeoutMs = 120000;
+    bool domainReady = false;
+
+    while (elapsed < timeoutMs) {
+        domain = api.domain_get();
+        if (domain) {
+            domainReady = true;
+            break;
+        }
+        Logger::Log("INFO", "  il2cpp_domain_get() returned NULL (t=+%dms elapsed)", elapsed);
+        Sleep(pollIntervalMs);
+        elapsed += pollIntervalMs;
+    }
+
+    if (domain) {
+        Logger::Log("INFO", "Calling il2cpp_domain_get() -> returned non-null (domain ready)");
     } else {
-        Logger::Log("WARN", "Could not load oasis.ini at %s", iniPathA.c_str());
+        Logger::Log("ERROR", "Timed out waiting for il2cpp_domain_get() non-null after %d ms", timeoutMs);
+        return;
+    }
+
+    // Attach thread and log result.
+    Logger::Log("INFO", "Calling il2cpp_thread_attach()...");
+    void* attached = api.thread_attach(domain);
+    if (attached) {
+        Logger::Log("INFO", "Calling il2cpp_thread_attach() -> returned non-null (attached)");
+    } else {
+        Logger::Log("WARN", "Calling il2cpp_thread_attach() -> returned NULL");
     }
 
     // ---- Step 1: List ALL candidate static string fields by NAME only (no reads) ----
@@ -131,8 +183,6 @@ void phase1b_run(const Il2CppApi& api, HMODULE hThisModule) {
     il2cpp_scan_nameserver_shape(api);
 
     // ---- URL classification (from approved field values only) ----
-    // Since we only read approved fields, we can only classify URLs that appear
-    // in those fields. If no fields are approved, we report "not read (safe mode)".
     struct KnownUrl {
         const char* url;
         const char* purpose;

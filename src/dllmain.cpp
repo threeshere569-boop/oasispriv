@@ -266,18 +266,8 @@ static DWORD WINAPI ProbeWorker(LPVOID lpParam) {
         return 1;
     }
 
-    // Step-by-step init wait with timestamps.
-    if (!il2cpp_wait_for_ready(api, 120000, 1000)) {
-        Logger::Log("ERROR", "il2cpp not ready within timeout");
-        return 1;
-    }
-
-    void* attached = il2cpp_attach_thread(api);
-    if (!attached) {
-        Logger::Log("WARN", "il2cpp_thread_attach returned nullptr");
-    }
-
     // Run the log-only Phase 1B probe.
+    // The probe handles its own startup delay, domain_get polling, and thread attach.
     phase1b_run(api, g_hThisModule);
 
     return 0;

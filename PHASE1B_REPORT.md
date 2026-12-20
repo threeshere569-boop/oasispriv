@@ -27,8 +27,8 @@ A log-only proxy DLL source tree (`oasis-client/`) that:
   transparent proxy only (no probe).
 - From `DllMain`, logs the proxy DLL load timestamp, then spawns a worker thread.
 - The worker thread resolves all `il2cpp_*` exports **by name** from `GameAssembly.dll`
-  (no hardcoded offsets), logs each as "resolved" or "MISSING", waits for il2cpp
-  init step-by-step, attaches the thread, then runs the probe.
+  (no hardcoded offsets), logs each as "resolved" or "MISSING", then runs the probe
+  with a **startup delay** before touching any il2cpp function.
 - Uses a **safe two-step scan**: Step 1 lists all static string fields by NAME only
   (no reads, no class initialization risk). Step 2 reads values ONLY for fields
   listed in `oasis.ini [Scan] approved_fields`.
@@ -44,7 +44,7 @@ Files written (all new, clean-room, no third-party libraries):
 |------|---------|
 | `CMakeLists.txt` | x64 Release CMake build (outputs `version.dll`) |
 | `.github/workflows/build.yml` | GitHub Actions CI (windows-latest, x64, Release) |
-| `oasis.ini` | Config: host, build-guard, scan approved_fields, logging |
+| `oasis.ini` | Config: host, build-guard, scan fields, startup delay, probe mode |
 | `oasis.log.example` | **FAKE/sample data only** — not real output |
 | `OasisScreen.bat` | Non-VR launcher (+forcemode:screen) |
 | `OasisVR.bat` | VR/default launcher (no flags) |
@@ -57,9 +57,9 @@ Files written (all new, clean-room, no third-party libraries):
 | `PHASE1_RECON_REPORT.md` | Phase 1 report (retained) |
 | `include/oasis/{config,il2cpp,logger,phase1b,sha256}.h` | Headers |
 | `src/dllmain.cpp` | DLL entry + version.dll thunks + worker thread + RecRoom.exe check |
-| `src/phase1b.cpp` | Log-only probe logic |
-| `src/il2cpp.cpp` | il2cpp export resolution + two-step scan + nameserver shape |
-| `src/logger.cpp` | Timestamped file logger with rotation + candidate/nameserver logs |
+| `src/phase1b.cpp` | Log-only probe logic (with startup delay + exports_only mode) |
+| `src/il2cpp.cpp` | il2cpp export resolution + class/field introspection (two-step scan) |
+| `src/logger.cpp` | Timestamped file logger with rotation + PID/TID + candidate/nameserver logs |
 | `src/config.cpp` | INI reader |
 | `src/sha256.cpp` | SHA-256 (FIPS 180-4, from scratch) |
 
@@ -123,22 +123,70 @@ Byte scan of `GameAssembly.dll` confirmed the following exports (addresses are f
 
 ---
 
-## 4. Init wait — step-by-step with timestamps (not yet runtime-tested)
+## 4. Startup delay — SAFETY FIX (new)
 
-`il2cpp_wait_for_ready()` performs these steps, each logged with a timestamp:
+**Problem:** The crash happened right after the export list was logged, before any wait/scan line appeared. The probe was calling il2cpp functions (`il2cpp_domain_get` polling, `il2cpp_thread_attach`) during game startup when the GC was not ready for our thread ("Collecting from unknown thread").
 
-1. **Domain ready**: `il2cpp_domain_get()` returns non-null
-2. **Stable assembly count**: `il2cpp_domain_get_assemblies()` returns the same non-zero count on two consecutive polls (200ms apart)
-3. **Extra delay**: 1000ms wait after stability
-4. **Ready**: proceeds to probe
+**Fix:** A `startup_delay_seconds` setting (default **20**) in `oasis.ini [Timing]`:
 
-Timeout: 120 seconds. If timeout occurs, logs ERROR and aborts.
+```
+[Timing]
+startup_delay_seconds = 20
+```
 
-**Note:** `il2cpp_is_vm_initialized` is missing, so we cannot use it. The domain_get() + stable assembly count approach is the fallback.
+After resolving exports, the DLL sleeps for this many seconds **before calling any il2cpp function**. It logs progress every 5 seconds. This gives the game's GC time to initialize.
 
 ---
 
-## 5. Static field reads — safe two-step approach (not yet runtime-tested)
+## 5. Poll every 500ms with logging — SAFETY FIX (new)
+
+Instead of a tight loop, the probe now polls `il2cpp_domain_get()` every **500ms** and logs each result:
+
+```
+[INFO] Calling il2cpp_domain_get() to check VM readiness...
+[INFO]   il2cpp_domain_get() returned NULL (t=+500ms elapsed)
+[INFO]   il2cpp_domain_get() returned NULL (t=+1000ms elapsed)
+[INFO] Calling il2cpp_domain_get() -> returned non-null (domain ready)
+[INFO] Calling il2cpp_thread_attach()...
+[INFO] Calling il2cpp_thread_attach() -> returned non-null (attached)
+```
+
+Each line is flushed immediately so you can see exactly where it stops.
+
+---
+
+## 6. PID/TID on every line — SAFETY FIX (new)
+
+Every log line now includes `[PID:TID]` so multiple launches can be distinguished:
+
+```
+[14:32:01.042] [INFO] [1234:5678] Proxy DLL loaded (version.dll proxy) for RecRoom.exe (t=+0.000s)
+```
+
+---
+
+## 7. probe_mode=exports_only — SAFETY FIX (new)
+
+**Default mode for the next test.** Set in `oasis.ini [Probe]`:
+
+```
+[Probe]
+probe_mode = exports_only
+```
+
+In this mode:
+1. Resolve and log all il2cpp exports
+2. Wait `startup_delay_seconds` (default 20s)
+3. Log that il2cpp is untouched
+4. Do nothing else — no domain_get, no thread_attach, no scanning
+
+This confirms the game runs fine with just the proxy DLL loaded, before enabling any il2cpp interaction.
+
+To run the full scan, set `probe_mode = full`.
+
+---
+
+## 8. Static field reads — safe two-step approach (from earlier)
 
 ### Does `il2cpp_field_static_get_value` initialize the class?
 
@@ -172,7 +220,7 @@ Leave `approved_fields` empty for safe mode (no reads at all).
 
 ---
 
-## 6. Nameserver shape scan (name + type only, no value reads)
+## 9. Nameserver shape scan (name + type only, no value reads)
 
 **Purpose:** Rec Room's official servers are shut down, so no real name server response can be captured. Instead, the scan lists fields of `NameServerResponse`, `CachedNameServerResponse`, and any class they reference via fields, by NAME and TYPE only. This reveals the JSON shape the client expects from the name server.
 
@@ -188,7 +236,7 @@ REFERENCED_TYPE: SomeOtherClass
 
 ---
 
-## 7. Proxy — version.dll (not d3d11.dll) (confirmed in file)
+## 10. Proxy — version.dll (not d3d11.dll) (confirmed in file)
 
 ### version.dll exports (confirmed in file via PE parsing of C:\Windows\System32\version.dll)
 
@@ -226,7 +274,7 @@ In `DllMain`, `IsRecRoomExe()` checks `GetModuleFileNameW(nullptr, ...)` and com
 
 ---
 
-## 8. Log files
+## 9. Log files
 
 | Log file | Contents | Size cap |
 |----------|----------|----------|
@@ -236,16 +284,16 @@ In `DllMain`, `IsRecRoomExe()` checks `GetModuleFileNameW(nullptr, ...)` and com
 
 ---
 
-## 9. EasyAntiCheat
+## 10. EasyAntiCheat
 
 **Not touched, hooked, or disabled.** Out of scope per the instructions. Confirmed present in game folder but not interacted with.
 
 ---
 
-## 10. Build — GitHub Actions (not yet tested)
+## 11. Build — GitHub Actions (not yet tested)
 
 - `.github/workflows/build.yml`: windows-latest, x64, Release, uses `actions/checkout@v4` and `actions/upload-artifact@v4` only (windows-latest has cmake and VS pre-installed)
-- Uploads `version.dll` and `oasis.ini` as artifacts
+- Uploads `version.dll`, `oasis.ini`, `OasisScreen.bat`, `OasisVR.bat` as artifacts from `staging/`
 - `deploy.bat`: local build + copy (requires Visual Studio 2022 + C++ workload)
 - `push.bat`: git commit + push (Windows, plain git)
 
@@ -253,7 +301,7 @@ In `DllMain`, `IsRecRoomExe()` checks `GetModuleFileNameW(nullptr, ...)` and com
 
 ---
 
-## 11. Launchers (not yet runtime-tested)
+## 12. Launchers (not yet runtime-tested)
 
 | Launcher | Mode | Command | Status |
 |----------|------|---------|--------|
@@ -267,27 +315,30 @@ Both launchers:
 - `cd` to the game folder, then start `RecRoom.exe` directly (not through Steam or EAC launcher)
 - Print the mode being started and note that `oasis.log` will be next to `version.dll`
 - Do NOT disable, patch, spoof, or work around EasyAntiCheat
+- Use `goto` labels instead of parenthesized `if` blocks (avoids `. was unexpected` batch syntax error)
+- Have `pause` on every error branch so the window stays open
 
 **The `+forcemode:screen` flag was found in the existing `Screen.bat` in the game folder** (confirmed in file). The VR mode uses no additional flag (game defaults to VR with OpenVR pre-init from boot.config). Neither launch mode has been tested at runtime.
 
 ---
 
-## 12. What to test (when you build and deploy)
+## 13. What to test (when you build and deploy)
 
 1. **Deploy:** Run `deploy.bat` (or download artifacts from GitHub Actions) to copy `version.dll` + `oasis.ini` + `OasisScreen.bat` + `OasisVR.bat` to the game folder.
 2. **Launch:** Use `OasisScreen.bat` or `OasisVR.bat`. Rec Room starts and reaches the title screen without crashing from our proxy.
 3. **Logs created:** `oasis.log`, `oasis_candidates.log`, `oasis_nameserver_shape.log` appear next to `version.dll`.
 4. **Export resolution:** `oasis.log` lists every il2cpp export as "resolved" or "MISSING".
 5. **Build guard:** `oasis.log` prints size and SHA-256 of `global-metadata.dat` (match=YES for this build).
-6. **Init wait:** `oasis.log` shows each init step with timestamps.
-7. **Candidate fields:** `oasis_candidates.log` lists fields whose names match keywords; `oasis.log` lists all static string fields by name.
-8. **Nameserver shape:** `oasis_nameserver_shape.log` shows NameServerResponse/CachedNameServerResponse fields by name+type.
-9. **EAC:** EasyAntiCheat runs normally (we don't interact with it).
-10. **Non-RecRoom hosts:** If another exe loads `version.dll`, it acts as a transparent proxy only.
+6. **Startup delay:** `oasis.log` shows "waiting X/20 s before touching il2cpp" lines.
+7. **Init wait:** `oasis.log` shows each il2cpp_domain_get poll result every 500ms.
+8. **Candidate fields:** `oasis_candidates.log` lists fields whose names match keywords; `oasis.log` lists all static string fields by name.
+9. **Nameserver shape:** `oasis_nameserver_shape.log` shows NameServerResponse/CachedNameServerResponse fields by name+type.
+10. **EAC:** EasyAntiCheat runs normally (we don't interact with it).
+11. **Non-RecRoom hosts:** If another exe loads `version.dll`, it acts as a transparent proxy only.
 
 ---
 
-## 13. Next step (Phase 2) — awaits your go-ahead
+## 14. Next step (Phase 2) — awaits your go-ahead
 
 After reviewing the real `oasis.log`, `oasis_candidates.log`, and `oasis_nameserver_shape.log`, Phase 2 will:
 - Add the `ns.rec.net`-containing field to `approved_fields` in `oasis.ini`
